@@ -923,7 +923,7 @@ PDA を作らず、Google AI の定額のプランで Antigravity (アプリと 
 - 枠の絶対値は公開されていない。Google の担当者は、枠は API の料金に換算した固定の額に結び付いていないと答えている ([開発者フォーラム](https://discuss.ai.google.dev/t/google-ai-pro-paid-student-plan-antigravity-gemini-4-neon-quota-71-below-expected-120-month-api-equivalent-vs-420/205982))。
 - 利用者の実測は 1 件である。Pro で Neon High を既定のエージェントで使うと、週の枠は Neon の API の料金で約 $120 にあたった (同じスレッド)。同じ測定で、$0.562 分の作業が週の枠の 0.469%、5 時間の枠の 1.87% を使っており、5 時間の枠は約 $30 にあたる。自作のエージェントは同じ作業で枠を約 4 倍速く減らす ([antigravity-cli の Issue #1890](https://github.com/google-antigravity/antigravity-cli/issues/1890))。X では、週の枠を 5 時間の枠の 4 回分で使い切ったという報告が Pro と Ultra の両方にあり、5 時間の枠が週の枠の約 4 分の 1 という比と合う。
 - Gemini CLI は 2026-06-18 に Pro と Ultra への提供が終わり、定額のプランで使う CLI は `agy` である。
-- PDA と組み合わせて使うときの規約上の扱いは、オーナーが解釈済みである ([README.md](README.md) のオーナーの判断の記録、2026-11-28)。
+- PDA と組み合わせて使うときの規約上の扱いは、下の 2026-12-01 の更新で規約で認められた使い方になったと、オーナーが判断した ([README.md](README.md) のオーナーの判断の記録、2026-12-01)。
 - 2026-12-01 に Antigravity の追加規約が更新された ([規約](https://antigravity.google/terms) の第6条、[FAQ](https://antigravity.google/docs/faq))。改変していない Antigravity のハーネスを、他のハーネスからツールやサブエージェントとして呼ぶことと、CLI を headless モード (`agy -p`) で動かすことが、許可の例に挙がっている。禁止は、Antigravity の認証情報を公式の実行環境の外の第三者のソフトで使うこと、実行環境を改変・迂回することと外部のエージェントループや推論のバックエンドのための素のモデルの代理として使うこと、個人の権利を複数の人で共有・転売することである。違反の処分は Antigravity の利用停止で、再開を求める異議申し立ての道があり、Google アカウント全体には影響しないと書かれている。
 
 以上から、段ごとの枠を Neon の API の料金で次のように置いた。週の枠は Pro の実測 $120 に、5 時間の枠は Pro の実測 $30 に、それぞれ倍率を掛けた値である。
