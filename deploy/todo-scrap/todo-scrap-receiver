@@ -4,11 +4,14 @@
 POST の本文は JSON で、`url` か `text` のどちらかを持つ。`title` は任意。
 本文が JSON でなければ、本文全体を `text` として扱う。
 127.0.0.1 だけで待ち受け、tailnet へは Tailscale Serve で公開する。
+
+`--body <URL>` で動かすと、スクラップの記事の本文を取得して標準出力に出す (受け口は立てない)。
 """
 
 import datetime
 import fcntl
 import html
+import http.client
 import ipaddress
 import json
 import os
@@ -254,6 +257,113 @@ def fetch_heading(url):
     return (shorten(text) or None) if text and text.strip() else None
 
 
+# ---- 本文の取得 (--body と、MCP の道具 read_scrap_body) ----
+# 手順は README.md の「本文の取得」に書いてある。変えたら両方を直す。
+BLOCK_PREFIX = {
+    "header-one": "# ",
+    "header-two": "## ",
+    "header-three": "### ",
+    "unordered-list-item": "- ",
+    "ordered-list-item": "1. ",
+    "blockquote": "> ",
+}
+
+
+def body_get(url, timeout):
+    """外の窓口から応答を取る。開発 PC の Claude のサンドボックスのように、プロキシ越しの urllib が
+    途中で切れる環境があるので、切れたら curl で取り直す。"""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA})
+        with OPENER.open(req, timeout=timeout) as res:
+            return res.read().decode("utf-8", errors="replace")
+    except http.client.IncompleteRead:
+        out = subprocess.run(
+            ["curl", "-sS", "--fail", "--max-time", str(timeout), url], capture_output=True, timeout=timeout + 5
+        )
+        if out.returncode != 0:
+            raise ValueError(out.stderr.decode(errors="replace").strip())
+        return out.stdout.decode("utf-8", errors="replace")
+
+
+def article_markdown(article):
+    """FxTwitter の X 記事 (status.article) を Markdown にする。画像・動画の位置は [メディア]。"""
+    lines = [f"# {article.get('title') or ''}".rstrip(), ""]
+    in_code = False
+    for block in (article.get("content") or {}).get("blocks") or []:
+        kind = block.get("type", "unstyled")
+        text = block.get("text", "")
+        if kind == "code-block":
+            if not in_code:
+                lines.append("```")
+                in_code = True
+            lines.append(text)
+            continue
+        if in_code:
+            lines.append("```")
+            in_code = False
+        lines.append("[メディア]" if kind == "atomic" else BLOCK_PREFIX.get(kind, "") + text)
+        lines.append("")
+    if in_code:
+        lines.append("```")
+    return "\n".join(lines).strip()
+
+
+def x_body(url):
+    """X の投稿の全文を FxTwitter で取る。X 記事なら記事の題と本文も付ける。
+    FxTwitter で取れなければ埋め込み用の窓口の文を返す (長い投稿は途中で切れる)。"""
+    m = X_STATUS_ID.search(urlsplit(url).path)
+    if not m:
+        raise ValueError(f"X の投稿の URL ではありません: {url}")
+    try:
+        status = json.loads(body_get(FXTWITTER + m.group(1), timeout=30)).get("status") or {}
+        if not status.get("text") and not status.get("article"):
+            raise ValueError("FxTwitter が投稿を返しませんでした")
+    except Exception as e:
+        print(f"FxTwitter で本文を取得できませんでした: {url}: {e}", file=sys.stderr, flush=True)
+        text = x_post_text(url)
+        if text is None:
+            raise ValueError(f"本文を取得できませんでした: {url}") from e
+        return f"url: {url}\nsource: oEmbed (長い投稿は途中で切れていることがある)\n\n{text}"
+    author = status.get("author") or {}
+    head = [
+        f"url: {status.get('url') or url}",
+        f"author: {author.get('name')} ({author.get('screen_name')})",
+        f"created_at: {status.get('created_at')}",
+        "source: FxTwitter",
+        "",
+        status.get("text") or "",
+    ]
+    article = status.get("article")
+    if article:
+        head += ["", article_markdown(article)]
+    return "\n".join(head).strip()
+
+
+def page_body(url):
+    """X 以外のページの本文を jina で Markdown にして取る。"""
+    text = body_get(JINA + url, timeout=60)
+    if not text.strip():
+        raise ValueError(f"本文を取得できませんでした: {url}")
+    return text.strip()
+
+
+def fetch_body(url):
+    """URL の本文を Markdown のテキストで返す。取れなければ ValueError。"""
+    url = one_line(url)
+    if not is_url(url):
+        raise ValueError(f"URL ではありません: {url}")
+    # URL そのものには接続せず、外の窓口 (FxTwitter・oEmbed・jina) にだけ問い合わせるので、
+    # 見出しのときの is_public_host の確認は要らない。
+    if urlsplit(url).netloc.lower() in X_HOSTS:
+        return x_body(url)
+    try:
+        return page_body(url)
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError(f"本文を取得できませんでした: {url}: {e}") from e
+
+
 def retitle(current, url):
     """見出し current のリンクを、読んだ見出しのリンクに置き換える。"""
     try:
@@ -424,5 +534,10 @@ if __name__ == "__main__":
         retitle_all()
     elif sys.argv[1:] == ["--refresh-x"]:
         refresh_x()
+    elif len(sys.argv) == 3 and sys.argv[1] == "--body":
+        try:
+            print(fetch_body(sys.argv[2]))
+        except ValueError as e:
+            sys.exit(str(e))
     else:
         HTTPServer((HOST, PORT), Handler).serve_forever()

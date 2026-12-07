@@ -322,9 +322,8 @@ def build_server():
             "開発物に取り込むものは反映待ち)。未チェックのスクラップは AI が中身を読んで topic と aicheck を付ける。"
             "スクラップのチェック欄は、オーナーが片付いたと判断した印 (価値が無かった・オーナーの知識に吸収した・反映が済んだ)。"
             "AI は自分の判断だけでチェック欄を付けず、オーナーとの棚卸しで片付いたものにだけ complete_scrap を使う。"
-            "記事の中身を読むときは、X の投稿は https://publish.x.com/oembed、ほかは https://r.jina.ai/<URL> で読む。"
-            "X 記事を貼った投稿 (投稿の文が記事への短縮リンク) は、https://api.fxtwitter.com/2/status/<投稿の ID> の"
-            " status.article で記事の題 (title) と本文 (content.blocks の text) を読む。"
+            "記事の中身を読むときは read_scrap_body で本文を取得する。"
+            "取得の手順は pda リポジトリの deploy/todo-scrap/README.md の「本文の取得」にある。"
         ),
     )
     from mcp.server.mcpserver.exceptions import ToolError
@@ -506,6 +505,13 @@ def build_server():
             f"スクラップを{'片付ける' if done else '片付けを戻す'}: {url}",
         )
         return f"{'片付けました' if done else '片付けを戻しました'}: {url}"
+
+    @tool
+    def read_scrap_body(url: str) -> str:
+        """スクラップの記事の本文を Markdown のテキストで返す。X の投稿は全文 (長い投稿も切れない)、
+        X 記事を貼った投稿は記事の題と本文も返す。ほかのページは jina で Markdown にした本文を返す。
+        スクラップに無い URL でも取得できる。"""
+        return receiver.fetch_body(url)
 
     # ---- iPhone の共有シートからの受け口 ----
     from starlette.responses import PlainTextResponse

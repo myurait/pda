@@ -15,7 +15,7 @@ PDA に付随してミニ PC で動く仕組み。個人の todo と、ネット
 | --- | --- | --- |
 | `todo-scrap-mcp` | `~/.local/bin/` | サーバーの本体 (受け口と MCP)。ファイルの書き方は `todo-scrap-receiver` を同じフォルダから読み込んで使う |
 | `todo-scrap-mcp.service` | `~/.config/systemd/user/` | サーバーの常駐。`~/.local/share/todo-scrap-mcp/venv` の Python で動かす |
-| `todo-scrap-receiver` | `~/.local/bin/` | 届いた本文から 1 行を作る処理、見出しの付け方、`scrap.md` への書き足し (サーバーが読み込む)。単体で動かすと見出しの読み直しができる |
+| `todo-scrap-receiver` | `~/.local/bin/` | 届いた本文から 1 行を作る処理、見出しの付け方、`scrap.md` への書き足し (サーバーが読み込む)。記事の本文の取得 (MCP の `read_scrap_body` が呼ぶ)。単体で動かすと見出しの読み直しと本文の取得ができる |
 | `todo-scrap-autocommit` | `~/.local/bin/` | 自動コミットの本体 |
 | `todo-scrap-autocommit.service` / `.timer` | `~/.config/systemd/user/` | 上を 5 分ごとに動かす |
 | `test_todo_scrap_receiver.py` | (置かない) | 届いた本文から 1 行を作る処理の試験 |
@@ -89,6 +89,39 @@ TODO_SCRAP_REPO=~/todo-scrap python3 ~/.local/bin/todo-scrap-receiver --retitle 
 TODO_SCRAP_REPO=~/todo-scrap python3 ~/.local/bin/todo-scrap-receiver --refresh-x    # X の行をすべて
 ```
 
+## 本文の取得
+
+スクラップの記事の本文は、`scrap.md` には保存しない。AI が中身を読むときに、その都度次の手順で取得する。手順は `todo-scrap-receiver` の `fetch_body` にあり、MCP の道具 `read_scrap_body` と、コマンドの `--body` の両方がそれを呼ぶ。どれも認証は要らず、料金もかからない。
+
+### X の投稿 (`x.com`・`twitter.com`)
+
+1. URL の `/status/<投稿の ID>` から投稿の ID を取り出す。
+2. FxTwitter の公開の API `https://api.fxtwitter.com/2/status/<投稿の ID>` を取得する。応答は JSON で、`status` の下に投稿がある。
+   - `status.text`: 投稿の全文。長い投稿 (`status.is_note_tweet` が真) も切れずに入っている。
+   - `status.author.name`・`status.author.screen_name`: 投稿者の表示名とアカウント名。
+   - `status.created_at`: 投稿日時 (UTC)。
+   - `status.article`: X 記事を貼った投稿のときだけある。`title` が記事の題、`content.blocks` が記事の本文で、段落ごとに `type` と `text` を持つ。`type` が `header-one`・`header-two`・`header-three` は見出し、`unordered-list-item`・`ordered-list-item` は箇条書き、`blockquote` は引用、`code-block` はコード、`atomic` は画像・動画の位置、`unstyled` は普通の段落。
+3. FxTwitter を取得できなければ、X の埋め込み用の窓口 `https://publish.x.com/oembed?omit_script=true&url=<投稿の URL>` を取得し、応答の `html` の `<p>` の中を投稿の文にする。埋め込み用の窓口は長い投稿の後半を返さず、X 記事の中身も返さない (記事への短縮リンクだけになる)。
+
+FxTwitter は X の非公式の経路で投稿を取得するサービスで、X の変更で止まりうる。
+
+### ほかのページ
+
+jina の `https://r.jina.ai/<URL>` を取得する。jina がページを開き、本文を Markdown にして返す。応答の先頭に `Title:`・`URL Source:`・`Published Time:` の行があり、`Markdown Content:` の後ろが本文。中身を JavaScript で作るページも取得できる。
+
+### 取得のしかた
+
+- MCP につないだ AI: 道具 `read_scrap_body` に URL を渡す。
+- MCP につないでいない AI (このリポジトリを開いた Gemini や Codex など): このリポジトリのファイルをそのまま動かす。Python 3 の標準ライブラリだけで動き、ミニ PC でなくても動く。
+
+```sh
+python3 deploy/todo-scrap/todo-scrap-receiver --body <URL>
+```
+
+- 本文を標準出力に Markdown で出す。X の投稿は先頭に `url`・`author`・`created_at`・`source` (`FxTwitter` か `oEmbed`) の行を置き、空行のあとに投稿の文、X 記事なら続けて `# <記事の題>` と記事の本文を出す。
+- 取得できなければ、理由を標準エラーに出して終了コード 1 で終わる。
+- プロキシ越しに Python の取得が途中で切れる環境 (開発 PC の Claude のサンドボックスなど) では、`curl` で取り直す。
+
 ## 自動コミットの動き
 
 - サーバーと同じロック (`.git/todo-scrap-commit.lock`) を取ってから git を動かす。
@@ -98,8 +131,6 @@ TODO_SCRAP_REPO=~/todo-scrap python3 ~/.local/bin/todo-scrap-receiver --refresh-
 
 MCP の公式の Python SDK (`mcp` 2.3.0。1.x の FastMCP は 2.x で `MCPServer` に名前が変わった) で、関数を道具として公開する。受け口の口は SDK の `custom_route` で足している。streamable HTTP で、状態を持たない形 (stateless) で動く。tailnet の中だけに公開するので認証は付けない。SDK の Host の確認は、`127.0.0.1:18700`・`localhost:18700`・`pda-web.tailaff53a.ts.net(:18700)` だけを通す。
 
-| 道具 | すること |
-| --- | --- |
 todo の行は、属性を除いた本文に指定の文を含むもので探す。
 
 | 道具 | すること |
@@ -114,6 +145,7 @@ todo の行は、属性を除いた本文に指定の文を含むもので探す
 | `add_scrap` | スクラップを一覧の先頭に足す。受け口と同じく追跡用のパラメーターを外し、見出しを付ける。話題も付けられる |
 | `set_scrap_attributes` | URL のスクラップの属性 (話題・AI チェック) を書き換える。チェック欄は変えない |
 | `complete_scrap` | URL のスクラップのチェック欄を付ける (か外す)。オーナーとの棚卸しで片付いたものにだけ使う。反映待ちのものはチェック済みに戻す |
+| `read_scrap_body` | URL の記事の本文を Markdown で返す。手順は上の「本文の取得」。スクラップに無い URL でも取得できる |
 
 同じ URL が二度送られて行が重なったときは、`set_scrap_attributes` と `complete_scrap` は同じ URL の行をすべて書き換える。道具が渡し方の誤り (当てはまる行が無い、属性の値が違うなど) で失敗したときは、理由を AI に返す。
 
@@ -125,6 +157,8 @@ HOME=/home/user/v03/agent-home CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude c
 # 開発 PC
 claude mcp add --scope user --transport http todo-scrap https://pda-web.tailaff53a.ts.net:18700/mcp
 ```
+
+Claude 以外の AI (Antigravity の Gemini など) も、streamable HTTP の MCP サーバーとして `https://pda-web.tailaff53a.ts.net:18700/mcp` を登録すれば同じ道具を使える。その AI を動かすマシンが tailnet に入っていることが要る。
 
 ## 新しい環境に入れる
 

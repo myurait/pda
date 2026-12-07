@@ -155,5 +155,74 @@ class XHeadingTest(unittest.TestCase):
         self.assertEqual(len(self.requested), 1)
 
 
+class BodyTest(unittest.TestCase):
+    URL = "https://x.com/someone/status/2119332146485891501"
+
+    def setUp(self):
+        self.requested = []
+        for name in ("body_get", "http_get"):
+            self.addCleanup(setattr, receiver, name, getattr(receiver, name))
+
+    def serve(self, fx=None, oembed_post=None, page=None):
+        def fake_body(url, timeout):
+            self.requested.append(url)
+            if url.startswith(receiver.JINA):
+                return page
+            if isinstance(fx, Exception):
+                raise fx
+            return json.dumps(fx)
+
+        def fake_http(url, headers=None, timeout=20):
+            self.requested.append(url)
+            return oembed(oembed_post)
+
+        receiver.body_get = fake_body
+        receiver.http_get = fake_http
+
+    def test_long_post_returns_full_text(self):
+        text = "長い投稿" * 200
+        self.serve({"status": {"text": text, "author": {"name": "N", "screen_name": "someone"}}})
+        body = receiver.fetch_body(self.URL)
+        self.assertIn("source: FxTwitter", body)
+        self.assertTrue(body.endswith(text))
+        self.assertEqual(self.requested, [receiver.FXTWITTER + "2119332146485891501"])
+
+    def test_article_post_returns_article_markdown(self):
+        article = {
+            "title": "Agents",
+            "content": {
+                "blocks": [
+                    {"type": "header-two", "text": "Intro"},
+                    {"type": "unstyled", "text": "Hello"},
+                    {"type": "atomic", "text": " "},
+                    {"type": "code-block", "text": "x = 1"},
+                    {"type": "unordered-list-item", "text": "item"},
+                ]
+            },
+        }
+        self.serve({"status": {"text": "see https://t.co/a", "article": article}})
+        body = receiver.fetch_body(self.URL)
+        self.assertIn("# Agents\n\n## Intro\n\nHello\n\n[メディア]\n\n```\nx = 1\n```\n- item", body)
+
+    def test_fxtwitter_failure_falls_back_to_oembed(self):
+        self.serve(OSError("down"), oembed_post="hello")
+        body = receiver.fetch_body(self.URL)
+        self.assertIn("source: oEmbed", body)
+        self.assertTrue(body.endswith("hello"))
+
+    def test_other_page_uses_jina(self):
+        self.serve(page="Title: T\n\nMarkdown Content:\nbody\n")
+        self.assertEqual(receiver.fetch_body("https://example.com/a"), "Title: T\n\nMarkdown Content:\nbody")
+        self.assertEqual(self.requested, [receiver.JINA + "https://example.com/a"])
+
+    def test_not_url_is_rejected(self):
+        with self.assertRaises(ValueError):
+            receiver.fetch_body("hello")
+
+    def test_x_url_without_status_is_rejected(self):
+        with self.assertRaises(ValueError):
+            receiver.fetch_body("https://x.com/someone")
+
+
 if __name__ == "__main__":
     unittest.main()
