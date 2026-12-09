@@ -170,10 +170,10 @@ git -C ~/todo-scrap config user.name todo-scrap
 git -C ~/todo-scrap config user.email todo-scrap@pda-web
 ```
 
-サーバーと自動コミットは、ミニ PC の `~/pda` で入れる。サーバーは Python の環境を作ってから入れる。
+サーバーと自動コミットは、ミニ PC の `~/pda` で入れる。サーバーは Python の環境を作ってから入れる。Python の環境は uv が管理する Python で作る。OS の Python で作ると、OS のアップグレードで Python が替わったときにサーバーが起動しなくなる。
 
 ```sh
-uv venv --python 3.12 ~/.local/share/todo-scrap-mcp/venv
+uv venv --managed-python --python 3.12 ~/.local/share/todo-scrap-mcp/venv
 uv pip install --python ~/.local/share/todo-scrap-mcp/venv/bin/python 'mcp==2.3.0'
 install -m 755 deploy/todo-scrap/todo-scrap-mcp deploy/todo-scrap/todo-scrap-receiver deploy/todo-scrap/todo-scrap-autocommit ~/.local/bin/
 cp deploy/todo-scrap/todo-scrap-mcp.service deploy/todo-scrap/todo-scrap-autocommit.service deploy/todo-scrap/todo-scrap-autocommit.timer ~/.config/systemd/user/

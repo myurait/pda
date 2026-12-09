@@ -1,13 +1,13 @@
 # ミニ PC の環境
 
-- 更新: 2026-11-23 JST
+- 更新: 2026-12-09 JST
 - 種別: 実行環境の現状。v0.2 の Conductor、ログストア、実行器を置くホストの構成、接続方法、入っているもの。
 - v0.1 の常駐、データ、コンテナは撤去した。v0.1 のコードは tag `v0.1-archive` にあり、ミニ PC にだけあったブランチは tag `v0.1-minipc/<ブランチ名>` にある。
 
 ## 1. 機械
 
 - GMKtec M8。CPU は AMD Ryzen 5 PRO 6650H（12 スレッド）。OS から見えるメモリは 12 GiB、スワップは 4 GiB。SSD は 452 GB で、LVM の 1 ボリュームをルートに割り当てている。
-- Ubuntu Server 24.04.5 LTS。無線 LAN で接続し、LAN のアドレスは `192.168.0.59`。
+- Ubuntu Server 26.04.1 LTS（カーネル 7.0）。2026-12-09 に 24.04.5 LTS から `do-release-upgrade` で上げた。Docker の apt の取得元（`/etc/apt/sources.list.d/docker.list.disabled`）はアップグレードで無効になったままで、Docker Engine は 24.04 向けの 29.10.1 で動いている。無線 LAN で接続し、LAN のアドレスは `192.168.0.59`。
 - セキュリティ更新は unattended-upgrades が毎日自動で入れる。カーネルの更新は再起動するまで効かず、再起動が要るときは `/var/run/reboot-required` ができる。
 - 利用者は `user`（UID 1000）。`docker` グループに入っている。sudo にはパスワードが要るので、root の権限が要る作業はオーナーが行う。
 - ufw は無効。ホストの `0.0.0.0` で待ち受けるのは SSH（22）だけで、LAN から届くのはこれだけ。Compose の公開ポートは `127.0.0.1` に限っている。
@@ -81,9 +81,9 @@
 - Claude Code CLI 2.1.293。`~/.local/bin/claude` は `~/.local/share/claude/versions/` への symlink。個人契約でログイン済みで、常駐（Remote Control、OpenClaw）が使う認証は `~/pda/secrets/claude/.credentials.json`（`CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude`）。
 - OpenClaw 2026.10.10-beta.5（プレリリース）。`npm install -g --prefix /home/user/v03/openclaw openclaw@<バージョン>` で入れ、本体は `~/v03/openclaw/lib/node_modules/openclaw` にある。常駐は `v03-openclaw.service`、CLI は `~/v03/openclaw/oc`。バージョンを上げるときは、常駐を止めて本体を入れ替え、`oc doctor --fix` で保存データを移してから起動する。外から入れたプラグイン（`oc plugins list` で origin が global のもの）は、常駐を止めた状態で `oc plugins update <id>` を実行して本体と同じバージョンにそろえる。
 - v0.2 の実行器は、この 2 つの認証ファイルの複製を `~/pda/secrets/` に置いて使う。ホストの `~/.codex` と `~/.claude` はマウントしない。手順は `docs/runbook/increment-3.md` の 2〜3 節。
-- uv 0.13.5（`~/.local/bin/uv`）と、uv が管理する Python 3.11.17（`~/.local/bin/python3.11`）。OS の `python3` は 3.12.3。
+- uv 0.13.5（`~/.local/bin/uv`）と、uv が管理する Python 3.11.17（`~/.local/bin/python3.11`）。OS の `python3` は 3.14.4。todo-scrap のサーバーの環境は uv が管理する Python 3.12.15 で作っている。
 - Node.js 24.22.1。nvm で入れたもので、`~/.local/bin/node`、`npm`、`npx` はその symlink。止めてある `beauty-passport-web.service` が直接指す 24.18.0 も nvm に残している。
-- git 2.43.0。
+- git 2.53.0。
 
 ## 5. v0.2 のリポジトリ
 
