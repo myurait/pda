@@ -7,7 +7,7 @@
 ## 1. 機械
 
 - GMKtec M8。CPU は AMD Ryzen 5 PRO 6650H（12 スレッド）。OS から見えるメモリは 12 GiB、スワップは 4 GiB。SSD は 452 GB で、LVM の 1 ボリュームをルートに割り当てている。
-- Ubuntu Server 26.04.1 LTS（カーネル 7.0）。2026-12-09 に 24.04.5 LTS から `do-release-upgrade` で上げた。Docker の apt の取得元（`/etc/apt/sources.list.d/docker.list.disabled`）はアップグレードで無効になったままで、Docker Engine は 24.04 向けの 29.10.1 で動いている。無線 LAN で接続し、LAN のアドレスは `192.168.0.59`。
+- Ubuntu Server 26.04.1 LTS（カーネル 7.0）。2026-12-09 に 24.04.5 LTS から `do-release-upgrade` で上げた。Docker の apt の取得元は `/etc/apt/sources.list.d/docker.sources` で、26.04（resolute）向けにしてある。Docker Engine は 24.04 向けに作られた 29.10.1 で動いており、26.04 向けの同じバージョンへの入れ替えは次に `apt upgrade` を実行したときに入る。無線 LAN で接続し、LAN のアドレスは `192.168.0.59`。
 - セキュリティ更新は unattended-upgrades が毎日自動で入れる。カーネルの更新は再起動するまで効かず、再起動が要るときは `/var/run/reboot-required` ができる。
 - 利用者は `user`（UID 1000）。`docker` グループに入っている。sudo にはパスワードが要るので、root の権限が要る作業はオーナーが行う。
 - ufw は無効。ホストの `0.0.0.0` で待ち受けるのは SSH（22）だけで、LAN から届くのはこれだけ。Compose の公開ポートは `127.0.0.1` に限っている。
