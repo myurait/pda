@@ -153,7 +153,7 @@ Claude への登録:
 
 ```sh
 # ミニ PC の PDA の入口 (Remote Control の常駐と同じ設定の場所)
-HOME=/home/user/v03/agent-home CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude claude mcp add --scope user --transport http todo-scrap http://127.0.0.1:18700/mcp
+HOME=/home/user/.local/share/pda-agent-home CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude claude mcp add --scope user --transport http todo-scrap http://127.0.0.1:18700/mcp
 # 開発 PC
 claude mcp add --scope user --transport http todo-scrap https://pda-web.tailaff53a.ts.net:18700/mcp
 ```

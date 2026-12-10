@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/home/user
-Environment=HOME=/home/user/v03/agent-home
+Environment=HOME=/home/user/.local/share/pda-agent-home
 Environment=CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude
 Environment=PATH=/home/user/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/home/user/.local/bin/claude remote-control --name mini-pc

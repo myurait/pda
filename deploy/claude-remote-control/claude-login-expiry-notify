@@ -41,7 +41,7 @@ NOTIFY_DAYS = int(os.environ.get("CLAUDE_LOGIN_NOTIFY_DAYS") or 3)
 LABEL = os.environ.get("CLAUDE_LOGIN_NOTIFY_LABEL") or "mini-pc"
 SUBJECT = os.environ.get("CLAUDE_LOGIN_NOTIFY_SUBJECT") or "Remote Control の常駐"
 RELOGIN_COMMAND = os.environ.get("CLAUDE_LOGIN_NOTIFY_RELOGIN") or (
-    "ssh -t agent-node 'HOME=/home/user/v03/agent-home "
+    "ssh -t agent-node 'HOME=/home/user/.local/share/pda-agent-home "
     "CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude "
     "/home/user/.local/bin/claude auth login'"
 )

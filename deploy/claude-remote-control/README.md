@@ -20,11 +20,10 @@
 - ログインは、常駐と同じ `HOME` と `CLAUDE_CONFIG_DIR` を付けて行う。ログインの承認はブラウザで行うので、オーナーが実行する。
 
 ```sh
-ssh -t agent-node 'HOME=/home/user/v03/agent-home CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude /home/user/.local/bin/claude auth login'
+ssh -t agent-node 'HOME=/home/user/.local/share/pda-agent-home CLAUDE_CONFIG_DIR=/home/user/pda/secrets/claude /home/user/.local/bin/claude auth login'
 ```
 
 - ログインの期限は、ログインした時点から約 29 日後で、使っている間も延びない。期限は `$CLAUDE_CONFIG_DIR/.credentials.json` の `refreshTokenExpiresAt` にある。切れると常駐は起動に失敗し続けるので、通知を受けたら上のコマンドで再ログインする。再ログインした時点から、また約 29 日になる。
-- 同じ `CLAUDE_CONFIG_DIR` を `v03-openclaw.service` も使う。
 
 ## 再起動の間隔
 
@@ -59,7 +58,7 @@ python3 -m unittest deploy/claude-remote-control/test_claude_login_expiry_notify
 
 ## 開発 PC のログインの期限の通知
 
-ミニ PC の OpenClaw は、node `dev-pc` を通して開発 PC の `claude -p` を呼ぶ。開発 PC の CLI のログイン (会社のアカウント) の期限が切れると、この呼び出しは失敗する。同じスクリプトを開発 PC でも毎日 10:30 に動かし、期限が近づいたら同じトピックへ通知する。
+ミニ PC の PDA のパイプラインは、開発 PC のブリッジを通して開発 PC の `claude -p` を呼ぶ。開発 PC の CLI のログイン (会社のアカウント) の期限が切れると、この呼び出しは失敗する。同じスクリプトを開発 PC でも毎日 10:30 に動かし、期限が近づいたら同じトピックへ通知する。
 
 | ファイル | 置き場所 (開発 PC) | 役目 |
 | --- | --- | --- |
