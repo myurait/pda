@@ -1,0 +1,45 @@
+{
+	"hosts": {
+		"mini-pc":       "100.69.167.33",
+		"mini-pc-v6":    "fd7a:115c:a1e0::be01:a7b7",
+		"dev-pc":        "100.90.241.111",
+		"dev-pc-v6":     "fd7a:115c:a1e0::4501:f1ce",
+		"iphone":        "100.69.224.43",
+		"iphone-v6":     "fd7a:115c:a1e0::de01:e0cd",
+		"windows-pc":    "100.67.17.68",
+		"windows-pc-v6": "fd7a:115c:a1e0::cb01:11cf",
+	},
+	"acls": [
+		// 開発 PC から: SSH、PDA (19114)、to-doエントリの受け口 (18700) と画面 (18800)
+		{
+			"action": "accept",
+			"src":    ["dev-pc", "dev-pc-v6"],
+			"dst":    ["mini-pc:22,19114,18700,18800", "mini-pc-v6:22,19114,18700,18800"],
+		},
+		// iPhone と Windows の PC から: PDA (19114)、to-doエントリの受け口 (18700) と画面 (18800)
+		{
+			"action": "accept",
+			"src":    ["iphone", "iphone-v6", "windows-pc", "windows-pc-v6"],
+			"dst":    ["mini-pc:19114,18700,18800", "mini-pc-v6:19114,18700,18800"],
+		},
+	],
+	"ssh": [],
+	"tests": [
+		{
+			"src":    "dev-pc",
+			"accept": ["mini-pc:22", "mini-pc:19114", "mini-pc:18700", "mini-pc:18800"],
+			"deny":   ["mini-pc:22037", "mini-pc:5114"],
+		},
+		{
+			"src":    "iphone",
+			"accept": ["mini-pc:19114", "mini-pc:18700", "mini-pc:18800"],
+			"deny":   ["mini-pc:22", "mini-pc:22037", "dev-pc:22"],
+		},
+		{
+			"src":    "windows-pc",
+			"accept": ["mini-pc:19114", "mini-pc:18700", "mini-pc:18800"],
+			"deny":   ["mini-pc:22", "mini-pc:22037"],
+		},
+		{"src": "mini-pc", "deny": ["dev-pc:22", "dev-pc:8081"]},
+	],
+}
