@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""tailnet のポリシーファイル (ACL) を、管理画面を開かずに取得・検査・反映する。
+
+  tailscale-policy pull    今のポリシーを取得して policy.hujson に保存する
+  tailscale-policy test    policy.hujson の書式と ACL の試験を Tailscale に検査させる
+  tailscale-policy apply   policy.hujson を tailnet に反映する
+
+認証は OAuth クライアント (スコープ policy_file) で行う。環境変数 TS_OAUTH_ID と
+TS_OAUTH_SECRET が無いときは、macOS のキーチェーンの項目 pda-tailscale-oauth から
+アカウント名をクライアント ID、パスワードをシークレットとして取得する。
+"""
+
+import argparse
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+KEYCHAIN_SERVICE = "pda-tailscale-oauth"
+API = "https://api.tailscale.com/api/v2"
+POLICY_FILE = pathlib.Path(__file__).with_name("policy.hujson")
+CACHE_FILE = pathlib.Path.home() / ".local/state/pda-tailscale/version-cache.json"
+
+REGISTER_HINT = (
+    f"キーチェーンに {KEYCHAIN_SERVICE} がありません。次のコマンドで登録してください "
+    "(シークレットは対話で入力します):\n"
+    f"  security add-generic-password -s {KEYCHAIN_SERVICE} -a <クライアント ID> -w"
+)
+
+
+def read_credentials(env, run=subprocess.run):
+    if env.get("TS_OAUTH_ID") and env.get("TS_OAUTH_SECRET"):
+        return env["TS_OAUTH_ID"], env["TS_OAUTH_SECRET"]
+    attrs = run(
+        ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE],
+        capture_output=True, text=True,
+    )
+    match = re.search(r'"acct"<blob>="([^"]+)"', attrs.stdout)
+    if attrs.returncode != 0 or not match:
+        raise SystemExit(REGISTER_HINT)
+    secret = run(
+        ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"],
+        capture_output=True, text=True,
+    )
+    if secret.returncode != 0 or not secret.stdout.strip():
+        raise SystemExit(REGISTER_HINT)
+    return match.group(1), secret.stdout.strip()
+
+
+def find_pusher():
+    found = shutil.which("gitops-pusher")
+    if found:
+        return found
+    fallback = pathlib.Path.home() / "go/bin/gitops-pusher"
+    if fallback.exists():
+        return str(fallback)
+    raise SystemExit(
+        "gitops-pusher がありません。次のコマンドで入れてください:\n"
+        "  go install tailscale.com/cmd/gitops-pusher@latest"
+    )
+
+
+def pusher_command(action, policy_file, cache_file, pusher="gitops-pusher"):
+    return [
+        pusher,
+        f"--policy-file={policy_file}",
+        f"--cache-file={cache_file}",
+        "--github-syntax=false",
+        action,
+    ]
+
+
+def pusher_env(base_env, creds):
+    env = {k: v for k, v in base_env.items() if k not in ("TS_API_KEY", "TS_ID_TOKEN")}
+    env["TS_OAUTH_ID"], env["TS_OAUTH_SECRET"] = creds
+    env["TS_TAILNET"] = "-"
+    return env
+
+
+def access_token(creds):
+    body = urllib.parse.urlencode({
+        "grant_type": "client_credentials",
+        "client_id": creds[0],
+        "client_secret": creds[1],
+    }).encode()
+    with urllib.request.urlopen(urllib.request.Request(f"{API}/oauth/token", data=body)) as res:
+        return json.load(res)["access_token"]
+
+
+def pull(creds, policy_file, cache_file):
+    req = urllib.request.Request(
+        f"{API}/tailnet/-/acl",
+        headers={"Authorization": f"Bearer {access_token(creds)}", "Accept": "application/hujson"},
+    )
+    with urllib.request.urlopen(req) as res:
+        policy_file.write_bytes(res.read())
+    # 次の test・apply が、取得した後に管理画面で直された分だけを警告するように、基準を取得したものに合わせ直す
+    cache_file.unlink(missing_ok=True)
+    print(f"{policy_file} に保存しました")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["pull", "test", "apply"])
+    parser.add_argument("--policy-file", type=pathlib.Path, default=POLICY_FILE)
+    args = parser.parse_args()
+
+    creds = read_credentials(os.environ)
+    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if args.action == "pull":
+        pull(creds, args.policy_file, CACHE_FILE)
+        return
+    cmd = pusher_command(args.action, args.policy_file, CACHE_FILE, find_pusher())
+    sys.exit(subprocess.run(cmd, env=pusher_env(os.environ, creds)).returncode)
+
+
+if __name__ == "__main__":
+    main()
