@@ -30,8 +30,8 @@
 - 常駐の設定では、ユーザー名前空間を要する隔離の指定（`PrivateTmp`、`PrivateDevices`、`ProtectSystem`、`ProtectHome`、`ReadWritePaths`、`ProtectControlGroups`、`ProtectKernelModules`、`ProtectKernelTunables`）と `CapabilityBoundingSet=` をコメントにして外している。Ubuntu の AppArmor の制限（`kernel.apparmor_restrict_unprivileged_userns = 1`）の下では、ユーザー単位の systemd がこれらを適用できず、起動が `218/CAPABILITIES` で失敗するため。`NoNewPrivileges` などの名前空間を要しない指定は残している。
 - CLI は `~/.local/bin/tailscale-pda`。常駐のソケットを指定して `tailscale` を呼ぶ。
 - userspace networking の `tailscaled` は、tailnet から来た接続を `127.0.0.1` への接続としてミニ PC に渡す。`127.0.0.1` だけで待ち受けるもの（逆向きトンネルの 22037 など）にも tailnet から届くため、tailnet の規則で通す通信を次の 2 つに限っている。規則の正本は `deploy/tailscale/policy.hujson` で、IP で書いている。直し方と反映の仕方は `deploy/tailscale/README.md` にある。
-  - 開発 PC から、ミニ PC の 22（SSH）、19114、18700、18800
-  - iPhone と Windows の PC から、ミニ PC の 19114、18700、18800
+  - 開発 PC から、ミニ PC の 22（SSH）、19114、18700、18800、18765
+  - iPhone と Windows の PC から、ミニ PC の 19114、18700、18800、18765
 - 19114 は T3 Code（`pda-t3code.service` の `127.0.0.1:18900`）に割り当てている。
 - 個人の todo とスクラップ（`~/todo-scrap`）の画面を 18800 で、受け口と MCP の口を持つサーバーを 18700 で公開している。
 - 公開設定（Serve）には v0.1 のサービスへの転送が残っている。転送先（`127.0.0.1` の 9120、9121、9122、18501〜18504）は撤去済みで、どの URL も応答しない。転送は `tailscale-pda serve` で変更する。
