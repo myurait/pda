@@ -65,14 +65,15 @@ def find_pusher():
     )
 
 
-def pusher_command(action, policy_file, cache_file, pusher="gitops-pusher"):
-    return [
+def pusher_invocation(action, policy_file, cache_file, pusher="gitops-pusher"):
+    # gitops-pusher は --cache-file を解釈する前に ./version-cache.json を開くので、置き場のディレクトリで動かす
+    cmd = [
         pusher,
-        f"--policy-file={policy_file}",
-        f"--cache-file={cache_file}",
+        f"--policy-file={policy_file.resolve()}",
         "--github-syntax=false",
         action,
     ]
+    return cmd, cache_file.parent
 
 
 def pusher_env(base_env, creds):
@@ -115,8 +116,8 @@ def main():
     if args.action == "pull":
         pull(creds, args.policy_file, CACHE_FILE)
         return
-    cmd = pusher_command(args.action, args.policy_file, CACHE_FILE, find_pusher())
-    sys.exit(subprocess.run(cmd, env=pusher_env(os.environ, creds)).returncode)
+    cmd, cwd = pusher_invocation(args.action, args.policy_file, CACHE_FILE, find_pusher())
+    sys.exit(subprocess.run(cmd, env=pusher_env(os.environ, creds), cwd=cwd).returncode)
 
 
 if __name__ == "__main__":

@@ -56,12 +56,17 @@ class ReadCredentialsTest(unittest.TestCase):
 
 
 class PusherTest(unittest.TestCase):
-    def test_command_passes_policy_and_cache_files(self):
-        cmd = policy.pusher_command("apply", pathlib.Path("/p/policy.hujson"), pathlib.Path("/c/cache.json"))
+    def test_command_passes_absolute_policy_file(self):
+        cmd, _ = policy.pusher_invocation("apply", pathlib.Path("deploy/tailscale/policy.hujson"), pathlib.Path("/c/version-cache.json"))
         self.assertEqual(cmd[-1], "apply")
-        self.assertIn("--policy-file=/p/policy.hujson", cmd)
-        self.assertIn("--cache-file=/c/cache.json", cmd)
+        self.assertIn(f"--policy-file={pathlib.Path('deploy/tailscale/policy.hujson').resolve()}", cmd)
         self.assertIn("--github-syntax=false", cmd)
+
+    def test_runs_in_cache_directory(self):
+        # gitops-pusher は --cache-file を解釈する前に ./version-cache.json を開くので、置き場は作業ディレクトリで決まる
+        _, cwd = policy.pusher_invocation("test", pathlib.Path("/p/policy.hujson"), pathlib.Path("/c/version-cache.json"))
+        self.assertEqual(cwd, pathlib.Path("/c"))
+        self.assertEqual(policy.CACHE_FILE.name, "version-cache.json")
 
     def test_env_carries_oauth_client_and_default_tailnet(self):
         env = policy.pusher_env({"PATH": "/bin", "TS_API_KEY": "old"}, ("id", "s"))
