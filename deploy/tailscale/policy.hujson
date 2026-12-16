@@ -8,6 +8,8 @@
 		"iphone-v6":     "fd7a:115c:a1e0::de01:e0cd",
 		"windows-pc":    "100.67.17.68",
 		"windows-pc-v6": "fd7a:115c:a1e0::cb01:11cf",
+		"android-xr":    "100.123.111.73",
+		"android-xr-v6": "fd7a:115c:a1e0::af32:6f4a",
 	},
 	"acls": [
 		// 開発 PC から: SSH、PDA (19114)、to-doエントリの受け口 (18700) と画面 (18800)、18765
@@ -21,6 +23,12 @@
 			"action": "accept",
 			"src":    ["iphone", "iphone-v6", "windows-pc", "windows-pc-v6"],
 			"dst":    ["mini-pc:19114,18700,18800,18765", "mini-pc-v6:19114,18700,18800,18765"],
+		},
+		// Android XR から: 18765
+		{
+			"action": "accept",
+			"src":    ["android-xr", "android-xr-v6"],
+			"dst":    ["mini-pc:18765", "mini-pc-v6:18765"],
 		},
 	],
 	"ssh": [],
@@ -39,6 +47,11 @@
 			"src":    "windows-pc",
 			"accept": ["mini-pc:19114", "mini-pc:18700", "mini-pc:18800", "mini-pc:18765"],
 			"deny":   ["mini-pc:22", "mini-pc:22037"],
+		},
+		{
+			"src":    "android-xr",
+			"accept": ["mini-pc:18765"],
+			"deny":   ["mini-pc:22", "mini-pc:22037", "dev-pc:22"],
 		},
 		{"src": "mini-pc", "deny": ["dev-pc:22", "dev-pc:8081"]},
 	],
